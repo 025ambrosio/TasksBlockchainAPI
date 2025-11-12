@@ -86,7 +86,7 @@ export async function storeEmergencyHash(emergencyData: {
       }, 30000);
 
       remarkCall
-        .signAndSend(account, ({ status, txHash, events }) => {
+        .signAndSend(account, ({ status, txHash, events }: any) => {
           console.log(`📊 Transaction status: ${status.type}`);
 
           if (status.isInBlock) {
