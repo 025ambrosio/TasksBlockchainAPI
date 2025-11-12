@@ -5,10 +5,10 @@ import * as schema from "@shared/schema";
 
 neonConfig.webSocketConstructor = ws;
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = process.env.DATABASE_URL?.trim();
 
-if (!databaseUrl) {
-  console.warn("⚠️  DATABASE_URL not set. Please check Replit Secrets or Database configuration.");
+if (!databaseUrl || databaseUrl.length === 0) {
+  console.warn("⚠️  DATABASE_URL not set or empty. Please check Replit Secrets or Database configuration.");
   console.warn("⚠️  The database was provisioned but environment variables may need a workspace restart.");
   console.warn("⚠️  Please reload your Replit workspace to load the database credentials.");
   throw new Error(

@@ -4,3 +4,18 @@ dist
 server/public
 vite.config.ts.*
 *.tar.gz
+
+# Variáveis de ambiente (NUNCA commitar!)
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+logs/
+tmp/
+
+# Arquivos de banco de dados local
+*.db
+*.sqlite
+*.sqlite3

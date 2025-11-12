@@ -171,17 +171,21 @@ export class DatabaseStorage implements IStorage {
 }
 
 function createStorage(): IStorage {
-  if (!process.env.DATABASE_URL) {
-    console.warn("⚠️  DATABASE_URL not configured. Using in-memory storage.");
+  const dbUrl = process.env.DATABASE_URL?.trim();
+  
+  if (!dbUrl || dbUrl.length === 0) {
+    console.warn("⚠️  DATABASE_URL not configured or empty. Using in-memory storage.");
     console.warn("⚠️  Data will be lost when the server restarts!");
-    console.warn("⚠️  See INSTRUÇÕES_CONFIGURAÇÃO.md for setup instructions.");
+    console.warn("⚠️  Check the Database tab in Replit to get your connection string.");
+    console.warn("⚠️  The database may have been provisioned but credentials are not loaded.");
     return new MemStorage();
   }
   
   try {
+    console.log("✅ DATABASE_URL found. Initializing PostgreSQL connection...");
     return new DatabaseStorage();
   } catch (error) {
-    console.error("Failed to initialize DatabaseStorage, falling back to MemStorage:", error);
+    console.error("❌ Failed to initialize DatabaseStorage, falling back to MemStorage:", error);
     return new MemStorage();
   }
 }
