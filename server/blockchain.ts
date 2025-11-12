@@ -25,7 +25,10 @@ export async function connectToPolkadot(): Promise<boolean> {
 
     if (process.env.POLKADOT_SEED) {
       try {
-        account = keyring.addFromUri(process.env.POLKADOT_SEED);
+        const seedPhrase = process.env.POLKADOT_SEED.trim().replace(/['"]+/g, '');
+        console.log(`🔑 Using seed phrase (first 20 chars): ${seedPhrase.substring(0, 20)}...`);
+        
+        account = keyring.addFromMnemonic(seedPhrase);
         console.log(`✅ Connected to Polkadot successfully!`);
         console.log(`📍 Account address: ${account.address}`);
         
@@ -35,6 +38,7 @@ export async function connectToPolkadot(): Promise<boolean> {
         return true;
       } catch (seedError) {
         console.error("❌ Invalid POLKADOT_SEED format:", seedError);
+        console.error("💡 Seed should be a 12 or 24-word mnemonic phrase without quotes");
         throw new Error("Invalid POLKADOT_SEED. Please provide a valid 12 or 24-word mnemonic.");
       }
     } else {
