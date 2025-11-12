@@ -5,11 +5,16 @@ import * as schema from "@shared/schema";
 
 neonConfig.webSocketConstructor = ws;
 
-if (!process.env.DATABASE_URL) {
+const databaseUrl = process.env.DATABASE_URL;
+
+if (!databaseUrl) {
+  console.warn("⚠️  DATABASE_URL not set. Please check Replit Secrets or Database configuration.");
+  console.warn("⚠️  The database was provisioned but environment variables may need a workspace restart.");
+  console.warn("⚠️  Please reload your Replit workspace to load the database credentials.");
   throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database?",
+    "DATABASE_URL must be set. Did you forget to provision a database? If you just provisioned it, please reload your Replit workspace.",
   );
 }
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+export const pool = new Pool({ connectionString: databaseUrl });
 export const db = drizzle({ client: pool, schema });
