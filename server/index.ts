@@ -2,6 +2,14 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
+console.log("🔍 Environment Variables Diagnostic:");
+console.log("DATABASE_URL value:", process.env.DATABASE_URL);
+console.log("DATABASE_URL type:", typeof process.env.DATABASE_URL);
+console.log("DATABASE_URL length:", process.env.DATABASE_URL?.length);
+console.log("POLKADOT_SEED value:", process.env.POLKADOT_SEED ? process.env.POLKADOT_SEED.substring(0, 30) + "..." : "undefined");
+console.log("POLKADOT_SEED type:", typeof process.env.POLKADOT_SEED);
+console.log("POLKADOT_SEED length:", process.env.POLKADOT_SEED?.length);
+
 const app = express();
 
 declare module 'http' {
