@@ -1,0 +1,159 @@
+import { ApiPromise, WsProvider, Keyring } from "@polkadot/api";
+import { cryptoWaitReady } from "@polkadot/util-crypto";
+import { createHash } from "crypto";
+
+let api: ApiPromise | null = null;
+let keyring: Keyring | null = null;
+let account: any = null;
+
+const POLKADOT_NETWORK = process.env.POLKADOT_NETWORK || "wss://westend-rpc.polkadot.io";
+
+export async function connectToPolkadot(): Promise<boolean> {
+  try {
+    if (api && api.isConnected) {
+      console.log("✅ Already connected to Polkadot");
+      return true;
+    }
+
+    console.log(`🔗 Connecting to Polkadot network: ${POLKADOT_NETWORK}`);
+    
+    const provider = new WsProvider(POLKADOT_NETWORK);
+    api = await ApiPromise.create({ provider });
+
+    await cryptoWaitReady();
+    keyring = new Keyring({ type: "sr25519" });
+
+    if (process.env.POLKADOT_SEED) {
+      try {
+        account = keyring.addFromUri(process.env.POLKADOT_SEED);
+        console.log(`✅ Connected to Polkadot successfully!`);
+        console.log(`📍 Account address: ${account.address}`);
+        
+        const { data: balance } = await api.query.system.account(account.address) as any;
+        console.log(`💰 Account balance: ${balance.free.toHuman()}`);
+        
+        return true;
+      } catch (seedError) {
+        console.error("❌ Invalid POLKADOT_SEED format:", seedError);
+        throw new Error("Invalid POLKADOT_SEED. Please provide a valid 12 or 24-word mnemonic.");
+      }
+    } else {
+      console.warn("⚠️  POLKADOT_SEED not set. Blockchain features will be limited.");
+      return false;
+    }
+  } catch (error) {
+    console.error("❌ Failed to connect to Polkadot:", error);
+    console.error("Stack trace:", error instanceof Error ? error.stack : String(error));
+    throw error;
+  }
+}
+
+export async function storeEmergencyHash(emergencyData: {
+  heartRate: number;
+  riskLevel: string;
+  timestamp: string;
+  patientName?: string;
+  location?: string;
+}): Promise<string | null> {
+  try {
+    if (!api || !api.isConnected) {
+      console.log("⚠️  Not connected to Polkadot. Attempting to connect...");
+      const connected = await connectToPolkadot();
+      if (!connected) {
+        console.warn("⚠️  Blockchain unavailable. Skipping transaction.");
+        return null;
+      }
+    }
+
+    if (!account) {
+      console.warn("⚠️  No account available. Skipping blockchain transaction.");
+      return null;
+    }
+
+    const dataString = JSON.stringify(emergencyData);
+    const hash = createHash("sha256").update(dataString).digest("hex");
+    
+    console.log("📝 Generated emergency data hash:", hash);
+    console.log("📦 Emergency data:", emergencyData);
+
+    const remarkCall = api!.tx.system.remark(hash);
+    
+    console.log("📤 Submitting transaction to Polkadot...");
+    
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error("Transaction timeout after 30 seconds"));
+      }, 30000);
+
+      remarkCall
+        .signAndSend(account, ({ status, txHash, events }) => {
+          console.log(`📊 Transaction status: ${status.type}`);
+
+          if (status.isInBlock) {
+            console.log(`✅ Transaction included in block: ${status.asInBlock.toHex()}`);
+            console.log(`🔗 Transaction hash: ${txHash.toHex()}`);
+            clearTimeout(timeout);
+            resolve(txHash.toHex());
+          } else if (status.isFinalized) {
+            console.log(`🎉 Transaction finalized in block: ${status.asFinalized.toHex()}`);
+          } else if (status.isDropped || status.isInvalid || status.isUsurped) {
+            clearTimeout(timeout);
+            reject(new Error(`Transaction failed: ${status.type}`));
+          }
+        })
+        .catch((error) => {
+          clearTimeout(timeout);
+          console.error("❌ Transaction error:", error);
+          reject(error);
+        });
+    });
+  } catch (error) {
+    console.error("❌ Failed to store emergency hash on blockchain:", error);
+    console.error("Stack trace:", error instanceof Error ? error.stack : String(error));
+    return null;
+  }
+}
+
+export async function getBlockchainStatus(): Promise<{
+  connected: boolean;
+  network: string;
+  accountAddress?: string;
+  balance?: string;
+  error?: string;
+}> {
+  try {
+    if (!api || !api.isConnected) {
+      return {
+        connected: false,
+        network: POLKADOT_NETWORK,
+        error: "Not connected to Polkadot network",
+      };
+    }
+
+    const status: any = {
+      connected: true,
+      network: POLKADOT_NETWORK,
+    };
+
+    if (account) {
+      status.accountAddress = account.address;
+      const { data: balance } = await api.query.system.account(account.address) as any;
+      status.balance = balance.free.toHuman();
+    }
+
+    return status;
+  } catch (error) {
+    return {
+      connected: false,
+      network: POLKADOT_NETWORK,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+export async function disconnectFromPolkadot(): Promise<void> {
+  if (api && api.isConnected) {
+    await api.disconnect();
+    console.log("🔌 Disconnected from Polkadot");
+  }
+}
