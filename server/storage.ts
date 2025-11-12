@@ -9,7 +9,6 @@ import {
   healthData,
   emergencies,
 } from "@shared/schema";
-import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
@@ -26,19 +25,110 @@ export interface IStorage {
   getEmergencyById(id: number): Promise<Emergency | undefined>;
 }
 
-export class DatabaseStorage implements IStorage {
+class MemStorage implements IStorage {
+  private users: User[] = [];
+  private healthDataStore: HealthData[] = [];
+  private emergenciesStore: Emergency[] = [];
+  private userIdCounter = 0;
+  private healthIdCounter = 0;
+  private emergencyIdCounter = 0;
+
   async getUser(id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return this.users.find(u => u.id === id);
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    return this.users.find(u => u.username === username);
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const user: User = {
+      id: `user_${this.userIdCounter++}`,
+      username: insertUser.username,
+      password: insertUser.password,
+    };
+    this.users.push(user);
+    return user;
+  }
+
+  async createHealthData(data: InsertHealthData): Promise<HealthData> {
+    const record: HealthData = {
+      id: this.healthIdCounter++,
+      timestamp: new Date(),
+      heartRate: data.heartRate,
+      riskLevel: data.riskLevel || "NORMAL",
+      txId: data.txId || null,
+      patientName: data.patientName || null,
+      location: data.location || null,
+    };
+    this.healthDataStore.unshift(record);
+    if (this.healthDataStore.length > 100) {
+      this.healthDataStore = this.healthDataStore.slice(0, 100);
+    }
+    return record;
+  }
+
+  async getAllHealthData(): Promise<HealthData[]> {
+    return this.healthDataStore.slice(0, 100);
+  }
+
+  async getLatestHealthData(): Promise<HealthData | undefined> {
+    return this.healthDataStore[0];
+  }
+
+  async createEmergency(data: InsertEmergency): Promise<Emergency> {
+    const emergency: Emergency = {
+      id: this.emergencyIdCounter++,
+      timestamp: new Date(),
+      heartRate: data.heartRate,
+      riskLevel: data.riskLevel,
+      txId: data.txId || null,
+      explorerUrl: data.explorerUrl || null,
+      patientName: data.patientName || null,
+      location: data.location || null,
+      notes: data.notes || null,
+    };
+    this.emergenciesStore.unshift(emergency);
+    if (this.emergenciesStore.length > 50) {
+      this.emergenciesStore = this.emergenciesStore.slice(0, 50);
+    }
+    return emergency;
+  }
+
+  async getAllEmergencies(): Promise<Emergency[]> {
+    return this.emergenciesStore.slice(0, 50);
+  }
+
+  async getEmergencyById(id: number): Promise<Emergency | undefined> {
+    return this.emergenciesStore.find(e => e.id === id);
+  }
+}
+
+export class DatabaseStorage implements IStorage {
+  private db: any;
+
+  constructor() {
+    try {
+      const dbModule = require("./db");
+      this.db = dbModule.db;
+    } catch (error) {
+      console.error("Failed to load database module:", error);
+      throw error;
+    }
+  }
+
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await this.db.select().from(users).where(eq(users.id, id));
     return user || undefined;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
+    const [user] = await this.db.select().from(users).where(eq(users.username, username));
     return user || undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db
+    const [user] = await this.db
       .insert(users)
       .values(insertUser)
       .returning();
@@ -46,7 +136,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createHealthData(data: InsertHealthData): Promise<HealthData> {
-    const [record] = await db
+    const [record] = await this.db
       .insert(healthData)
       .values(data)
       .returning();
@@ -54,16 +144,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllHealthData(): Promise<HealthData[]> {
-    return await db.select().from(healthData).orderBy(desc(healthData.timestamp)).limit(100);
+    return await this.db.select().from(healthData).orderBy(desc(healthData.timestamp)).limit(100);
   }
 
   async getLatestHealthData(): Promise<HealthData | undefined> {
-    const [record] = await db.select().from(healthData).orderBy(desc(healthData.timestamp)).limit(1);
+    const [record] = await this.db.select().from(healthData).orderBy(desc(healthData.timestamp)).limit(1);
     return record || undefined;
   }
 
   async createEmergency(data: InsertEmergency): Promise<Emergency> {
-    const [emergency] = await db
+    const [emergency] = await this.db
       .insert(emergencies)
       .values(data)
       .returning();
@@ -71,13 +161,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllEmergencies(): Promise<Emergency[]> {
-    return await db.select().from(emergencies).orderBy(desc(emergencies.timestamp)).limit(50);
+    return await this.db.select().from(emergencies).orderBy(desc(emergencies.timestamp)).limit(50);
   }
 
   async getEmergencyById(id: number): Promise<Emergency | undefined> {
-    const [emergency] = await db.select().from(emergencies).where(eq(emergencies.id, id));
+    const [emergency] = await this.db.select().from(emergencies).where(eq(emergencies.id, id));
     return emergency || undefined;
   }
 }
 
-export const storage = new DatabaseStorage();
+function createStorage(): IStorage {
+  if (!process.env.DATABASE_URL) {
+    console.warn("⚠️  DATABASE_URL not configured. Using in-memory storage.");
+    console.warn("⚠️  Data will be lost when the server restarts!");
+    console.warn("⚠️  See INSTRUÇÕES_CONFIGURAÇÃO.md for setup instructions.");
+    return new MemStorage();
+  }
+  
+  try {
+    return new DatabaseStorage();
+  } catch (error) {
+    console.error("Failed to initialize DatabaseStorage, falling back to MemStorage:", error);
+    return new MemStorage();
+  }
+}
+
+export const storage = createStorage();
