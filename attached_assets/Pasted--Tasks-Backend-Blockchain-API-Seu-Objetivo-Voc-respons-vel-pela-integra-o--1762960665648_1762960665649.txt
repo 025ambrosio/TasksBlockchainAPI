@@ -1,0 +1,178 @@
+# 💻 Tasks Backend - Blockchain & API
+
+## 🎯 Seu Objetivo
+
+Você é responsável pela **integração blockchain** e pela **lógica de detecção de emergências**. Seu trabalho vai fazer o app se conectar com a Polkadot e registrar eventos médicos de forma imutável.
+
+---
+
+## 📋 Tasks
+
+### **Task 1: Setup Polkadot Integration**
+
+#### O que entregar:
+✅ Conexão funcional com Polkadot testnet (Westend)  
+✅ Função que registra hash na blockchain e retorna TX ID
+
+#### Prompts para o Replit:
+
+```
+Instalar os pacotes @polkadot/api e @polkadot/extension-dapp usando o packager_tool
+```
+
+```
+Criar arquivo server/blockchain.ts com:
+- Função para conectar com Polkadot Westend testnet
+- Função storeEmergencyHash que recebe dados de emergência, gera hash SHA-256, envia transação para blockchain e retorna transaction ID
+- Configurar usando variável de ambiente POLKADOT_SEED para a conta
+- Adicionar tratamento de erros e logs detalhados
+```
+
+```
+Adicionar no arquivo .env.example as variáveis:
+POLKADOT_SEED=
+POLKADOT_NETWORK=wss://westend-rpc.polkadot.io
+```
+
+```
+Criar endpoint de teste GET /api/blockchain/test que testa a conexão com Polkadot e retorna o status
+```
+
+---
+
+### **Task 2: Sistema de Detecção de Emergências**
+
+#### O que entregar:
+✅ API detecta emergências automaticamente baseado em HR  
+✅ Campo risk_level adicionado aos dados  
+✅ TX ID retornado quando emergência detectada
+
+#### Prompts para o Replit:
+
+```
+Editar shared/schema.ts para adicionar:
+- Campo riskLevel no schema de healthData: "NORMAL" | "HIGH" | "CRITICAL"
+- Campo txId opcional (string) para armazenar transaction ID da blockchain
+- Atualizar os tipos de insert e select
+```
+
+```
+Editar server/routes.ts para adicionar lógica de detecção em tempo real:
+- Quando GET /api/stats ou /api/data, analisar o heartRate
+- Se HR > 120 ou HR < 50: riskLevel = "CRITICAL"
+- Se HR > 100 ou HR < 60: riskLevel = "HIGH"
+- Caso contrário: riskLevel = "NORMAL"
+- Quando detectar CRITICAL, chamar automaticamente a função storeEmergencyHash do blockchain.ts
+- Adicionar o txId retornado nos dados
+- Retornar os dados com riskLevel e txId incluídos
+```
+
+```
+Atualizar o mock data em server/storage.ts para incluir o campo riskLevel nos dados simulados
+```
+
+---
+
+### **Task 3: API de Emergências**
+
+#### O que entregar:
+✅ Endpoints POST /api/emergency e GET /api/emergencies funcionando  
+✅ Dados salvos no banco com TX ID  
+✅ Links para Polkadot explorer incluídos
+
+#### Prompts para o Replit:
+
+```
+Editar shared/schema.ts para criar nova tabela de emergências:
+- Criar emergencies table com: id (serial), timestamp, heartRate, riskLevel, txId, explorerUrl
+- Criar insertEmergencySchema com validação Zod
+- Criar tipos de insert e select
+```
+
+```
+Atualizar server/storage.ts interface IStorage para adicionar:
+- Método createEmergency(data) para salvar emergência
+- Método getAllEmergencies() para listar todas emergências
+- Implementar na classe MemStorage
+```
+
+```
+Criar em server/routes.ts dois novos endpoints:
+- POST /api/emergency: recebe dados de emergência, valida com Zod, chama storage.createEmergency, retorna dados salvos
+- GET /api/emergencies: retorna lista de todas emergências com storage.getAllEmergencies
+- Adicionar explorerUrl automaticamente: https://westend.subscan.io/extrinsic/{txId}
+```
+
+```
+Criar endpoint de teste POST /api/emergency/simulate que simula uma emergência com HR customizado para facilitar testes
+```
+
+---
+
+### **Task 4: Validação e Testes**
+
+#### O que entregar:
+✅ Fluxo completo testado e funcionando  
+✅ Logs detalhados para debug
+
+#### Prompts para o Replit:
+
+```
+Adicionar logs detalhados no console em server/blockchain.ts:
+- Log quando conectar com sucesso à Polkadot
+- Log do hash gerado
+- Log do TX ID retornado
+- Log de erros com stack trace completo
+```
+
+```
+Criar arquivo TESTE_BLOCKCHAIN.md com instruções de como testar:
+- Como simular emergência usando /api/emergency/simulate
+- Como verificar TX ID no console
+- Como abrir link do explorer
+- Troubleshooting de problemas comuns
+```
+
+---
+
+## 🛠️ Ferramentas
+
+1. **Replit Agent**: Para escrever todo o código
+2. **Polkadot.js**: Para interagir com blockchain
+3. **PostgreSQL**: Banco de dados já configurado
+4. **Thunder Client/Postman**: Para testar APIs
+
+---
+
+## 📚 Recursos Úteis
+
+- [Polkadot.js API Docs](https://polkadot.js.org/docs/api/)
+- [Westend Testnet Explorer](https://westend.subscan.io/)
+- [Faucet Westend](https://faucet.polkadot.io/)
+
+---
+
+## 🚨 Pontos de Atenção
+
+⚠️ **Testnet, não Mainnet!** - Use Westend/Rococo (de teste)  
+⚠️ **Guardar chave privada em .env** - Nunca commitar no Git  
+⚠️ **Testar com dados pequenos** - Hash simples, não dados completos  
+⚠️ **Fallback se blockchain falhar** - App não pode quebrar  
+
+---
+
+## ✅ Checklist de Conclusão
+
+- [ ] Conexão com Polkadot testnet funcionando
+- [ ] Hash sendo registrado na blockchain
+- [ ] TX ID retornado e visível
+- [ ] Link para explorer abrindo corretamente
+- [ ] Endpoints `/api/emergency` e `/api/emergencies` funcionando
+- [ ] Dados salvos corretamente
+- [ ] Testado com dados simulados
+- [ ] Código comentado e limpo
+- [ ] TESTE_BLOCKCHAIN.md criado
+
+---
+
+**Você está construindo a parte mais inovadora do projeto! 🚀**
